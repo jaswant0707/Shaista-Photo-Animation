@@ -41,8 +41,8 @@
   const SCRAMBLE = "!<>-_\\/[]{}=+*^?#%@$&01";
   const FONT = "'Courier New', ui-monospace, Menlo, monospace";
   const CHAR_ASPECT = 0.6;
-  const CHAR_SIZE = 9.5;
-  const REVEAL_SECONDS = 1.35;
+  const CHAR_SIZE = 6.2;
+  const REVEAL_SECONDS = 0.95;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const canvas = document.getElementById("portrait");
@@ -75,6 +75,7 @@
   }
 
   let lastSnowTime = performance.now();
+  const SNOW_CHARS = " .,:;~*+";
   function drawSnow(now) {
     if (!snowCanvas || !sctx || !snowActive) return;
     const dt = Math.min((now - lastSnowTime) / 1000, 0.05);
@@ -82,20 +83,52 @@
     const W = window.innerWidth, H = window.innerHeight;
     const t = now / 1000;
     sctx.clearRect(0, 0, W, H);
+
+    // Subtle animated ASCII / dot-matrix field (matching the dark studio aesthetic)
+    const step = W < 600 ? 18 : 16;
+    const gCols = Math.ceil(W / step);
+    const gRows = Math.ceil(H / step);
+    sctx.font = `${Math.round(step * 0.72)}px ${FONT}`;
+    sctx.textBaseline = "top";
+    sctx.fillStyle = "#ffffff";
+    const pxNorm = mouse.active ? (mouse.sx / Math.max(1, W) - 0.5) * 0.6 : 0;
+    const pyNorm = mouse.active ? (mouse.sy / Math.max(1, H) - 0.5) * 0.6 : 0;
+    for (let r = 0; r < gRows; r++) {
+      for (let c = 0; c < gCols; c++) {
+        const wave =
+          Math.sin(c * 0.14 + t * 0.45 + pxNorm * 2) +
+          Math.cos(r * 0.16 - t * 0.35 + pyNorm * 2) +
+          Math.sin((c - r) * 0.08 + t * 0.25);
+        const norm = (wave + 3) / 6;
+        if (norm < 0.42) continue;
+        const ci = clamp(Math.floor((norm - 0.42) * 1.7 * SNOW_CHARS.length), 1, SNOW_CHARS.length - 1);
+        sctx.globalAlpha = clamp((norm - 0.42) * 0.18, 0.015, 0.11);
+        sctx.fillText(SNOW_CHARS[ci], c * step, r * step);
+      }
+    }
+    sctx.globalAlpha = 1;
+
+    // Multi-motion snowy particles (cycles smoothly between snowfall, swirl, breeze, and float)
+    const phaseCycle = (t * 0.12) % 4;
+    const windDrift = Math.sin(t * 0.28) * 0.014 + pxNorm * 0.025;
     for (const f of snowflakes) {
-      f.y = (f.y + f.speed * dt) % 1.04;
+      const swirl = Math.sin(t * 0.8 + f.phase + f.y * 5) * 0.008;
+      const vertSpeed = phaseCycle > 2.8 ? f.speed * 0.55 : f.speed;
+      f.y = (f.y + vertSpeed * dt) % 1.04;
+      f.x = (f.x + (windDrift + swirl) * dt + 1) % 1;
       const sx = ((f.x + Math.sin(t * f.swayFreq + f.phase) * f.swayAmp + 1) % 1) * W;
       const sy = (f.y - 0.02) * H;
+      const twinkle = 0.7 + 0.3 * Math.sin(t * 2.1 + f.phase * 3);
       if (f.r > 2.2) {
-        const g = sctx.createRadialGradient(sx, sy, 0, sx, sy, f.r * 2.4);
-        g.addColorStop(0, `rgba(232, 244, 255, ${f.alpha})`);
-        g.addColorStop(1, "rgba(232, 244, 255, 0)");
+        const g = sctx.createRadialGradient(sx, sy, 0, sx, sy, f.r * 2.5);
+        g.addColorStop(0, `rgba(240, 246, 255, ${f.alpha * twinkle})`);
+        g.addColorStop(1, "rgba(240, 246, 255, 0)");
         sctx.fillStyle = g;
         sctx.beginPath();
-        sctx.arc(sx, sy, f.r * 2.4, 0, Math.PI * 2);
+        sctx.arc(sx, sy, f.r * 2.5, 0, Math.PI * 2);
         sctx.fill();
       } else {
-        sctx.fillStyle = `rgba(235, 245, 255, ${f.alpha})`;
+        sctx.fillStyle = `rgba(242, 247, 255, ${f.alpha * twinkle})`;
         sctx.beginPath();
         sctx.arc(sx, sy, f.r, 0, Math.PI * 2);
         sctx.fill();
@@ -212,12 +245,12 @@
 
     const imgAspect = image.width / image.height;
     const isPortraitViewport = W < H;
-    const charTarget = W < 600 ? 7.6 : CHAR_SIZE;
+    const charTarget = W < 600 ? 5.2 : CHAR_SIZE;
     const portraitH = isPortraitViewport
       ? Math.min(stage.h * 0.88, (stage.w * 0.94) / imgAspect)
       : stage.h * (imgAspect > 1 ? 0.96 : 1.04);
 
-    rows = clamp(Math.round(portraitH / charTarget), 44, 130);
+    rows = clamp(Math.round(portraitH / charTarget), 65, 185);
     cols = Math.round((rows * imgAspect) / CHAR_ASPECT);
     cellH = portraitH / rows;
     cellW = cellH * CHAR_ASPECT;
@@ -291,7 +324,7 @@
         const base = lumAt(c, r);
         const detail = base - localMean(c, r);
         const inHand = hand && pointInPoly(c / cols, r / rows, hand);
-        const lum = clamp(base + detail * 1.6, 0, 1);
+        const lum = clamp(base + detail * 1.9, 0, 1);
 
         const cell = { c, r, R, G, B, lum };
         const fd = Math.hypot((c - fcx) / (face.w * cols), (r - fcy) / (face.h * rows));
@@ -338,7 +371,7 @@
     const lo = sorted[Math.floor(sorted.length * 0.03)] || 0, hi = sorted[Math.floor(sorted.length * 0.97)] || 1;
     for (const k of cells) if (!k.hand) k.lum = clamp((k.lum - lo) / (hi - lo || 1), 0, 1);
 
-    const FEATHER = Math.round(52 / cellH);
+    const FEATHER = Math.round(24 / cellH);
     const dist = new Float32Array(cols * rows).fill(FEATHER);
     const queue = [];
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
@@ -439,7 +472,7 @@
       const grey = (R + G + B) / 3, sat = 1.35;
       let r = grey + (R - grey) * sat, g = grey + (G - grey) * sat, b = grey + (B - grey) * sat;
       const m = Math.max(r, g, b, 1);
-      const value = theme === "dark" ? 120 + ink * 135 : 110 - ink * 100;
+      const value = theme === "dark" ? 135 + ink * 120 : 110 - ink * 100;
       r = clamp((r / m) * value, 0, 255) | 0; g = clamp((g / m) * value, 0, 255) | 0; b = clamp((b / m) * value, 0, 255) | 0;
       cell.color = `rgb(${r},${g},${b})`;
     }
@@ -765,8 +798,8 @@
     bctx.drawImage(canvas, 0, 0, bloom.width, bloom.height);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.6;
-    ctx.filter = "blur(5px)";
+    ctx.globalAlpha = 0.28;
+    ctx.filter = "blur(4px)";
     ctx.drawImage(bloom, 0, 0, W, H);
     ctx.restore();
   }
