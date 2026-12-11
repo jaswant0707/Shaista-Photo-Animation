@@ -10,18 +10,13 @@
   "use strict";
 
   // ---------- Playlist & Settings ----------
-  const PLAYLIST = [
-    { src: "Photos/photo1.jpg", duration: 3.5 },
-    { src: "Photos/photo2.jpg", duration: 2.5 },
-    { src: "Photos/photo3.jpg", duration: 5.0 },
-    { src: "Photos/photo4.jpg", duration: 3.0 },
-    { src: "Photos/photo5.jpg", duration: 4.5 },
-    { src: "Photos/photo6.jpg", duration: 2.2 },
-    { src: "Photos/photo7.jpg", duration: 5.0 },
-    { src: "Photos/photo8.jpg", duration: 3.0 },
-    { src: "Photos/photo9.jpg", duration: 4.0 },
-    { src: "Photos/photo10.jpg", duration: 3.2 }
-  ];
+  const PLAYLIST = (window.PORTRAIT_PLAYLIST && window.PORTRAIT_PLAYLIST.length)
+    ? window.PORTRAIT_PLAYLIST
+    : [
+        { src: "Photos/photo1.jpg", duration: 3.5 },
+        { src: "Photos/photo2.jpg", duration: 2.5 },
+        { src: "Photos/photo3.jpg", duration: 5.0 }
+      ];
 
   const ANIM_MODES = [
     "radial-pullback",
@@ -41,8 +36,8 @@
   const SCRAMBLE = "!<>-_\\/[]{}=+*^?#%@$&01";
   const FONT = "'Courier New', ui-monospace, Menlo, monospace";
   const CHAR_ASPECT = 0.6;
-  const CHAR_SIZE = 6.2;
-  const REVEAL_SECONDS = 0.95;
+  const CHAR_SIZE = 5.6;
+  const REVEAL_SECONDS = 0.9;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const canvas = document.getElementById("portrait");
@@ -245,12 +240,12 @@
 
     const imgAspect = image.width / image.height;
     const isPortraitViewport = W < H;
-    const charTarget = W < 600 ? 5.2 : CHAR_SIZE;
+    const charTarget = W < 600 ? 4.8 : CHAR_SIZE;
     const portraitH = isPortraitViewport
       ? Math.min(stage.h * 0.88, (stage.w * 0.94) / imgAspect)
       : stage.h * (imgAspect > 1 ? 0.96 : 1.04);
 
-    rows = clamp(Math.round(portraitH / charTarget), 65, 185);
+    rows = clamp(Math.round(portraitH / charTarget), 70, 200);
     cols = Math.round((rows * imgAspect) / CHAR_ASPECT);
     cellH = portraitH / rows;
     cellW = cellH * CHAR_ASPECT;
@@ -264,7 +259,16 @@
     off.width = cols; off.height = rows;
     const octx = off.getContext("2d", { willReadFrequently: true });
     octx.imageSmoothingQuality = "high";
-    octx.drawImage(image, 0, 0, cols, rows);
+    if (image.width > cols * 4 && image.height > rows * 4) {
+      const mid = document.createElement("canvas");
+      mid.width = cols * 2; mid.height = rows * 2;
+      const mctx = mid.getContext("2d");
+      mctx.imageSmoothingQuality = "high";
+      mctx.drawImage(image, 0, 0, mid.width, mid.height);
+      octx.drawImage(mid, 0, 0, cols, rows);
+    } else {
+      octx.drawImage(image, 0, 0, cols, rows);
+    }
     const px = octx.getImageData(0, 0, cols, rows).data;
     const lumAt = (c, r) => {
       const j = (clamp(r, 0, rows - 1) * cols + clamp(c, 0, cols - 1)) * 4;
@@ -324,7 +328,7 @@
         const base = lumAt(c, r);
         const detail = base - localMean(c, r);
         const inHand = hand && pointInPoly(c / cols, r / rows, hand);
-        const lum = clamp(base + detail * 1.9, 0, 1);
+        const lum = clamp(base + detail * 2.0, 0, 1);
 
         const cell = { c, r, R, G, B, lum };
         const fd = Math.hypot((c - fcx) / (face.w * cols), (r - fcy) / (face.h * rows));
@@ -834,15 +838,29 @@
     }
     return new Promise((resolve, reject) => {
       const img = new Image();
+      img.decoding = "async";
       img.onload = () => { imageCache.set(src, img); resolve(img); };
       img.onerror = reject;
       img.src = src;
     });
   }
 
-  function preloadAll() {
-    for (const item of PLAYLIST) {
-      getOrLoadImage(item.src).catch(() => {});
+  async function preloadPriority() {
+    // Load photo 1 first so clicking "Click Here" shows it instantly without bandwidth contention
+    if (PLAYLIST[0]) {
+      try { await getOrLoadImage(PLAYLIST[0].src); } catch {}
+    }
+    for (let i = 1; i < Math.min(PLAYLIST.length, 4); i++) {
+      try { await getOrLoadImage(PLAYLIST[i].src); } catch {}
+    }
+  }
+
+  function preloadUpcoming(index) {
+    for (let step = 1; step <= 2; step++) {
+      const next = PLAYLIST[(index + step) % PLAYLIST.length];
+      if (next && !imageCache.has(next.src)) {
+        getOrLoadImage(next.src).catch(() => {});
+      }
     }
   }
 
@@ -852,6 +870,7 @@
     const item = PLAYLIST[currentIndex];
     currentDuration = item.duration;
     currentAnimMode = pickNextAnimMode();
+    preloadUpcoming(currentIndex);
 
     try {
       const img = await getOrLoadImage(item.src);
@@ -885,13 +904,36 @@
   function hideOverlay(el) {
     if (!el) return;
     el.classList.add("is-hidden");
-    setTimeout(() => { if (el.classList.contains("is-hidden")) el.hidden = true; }, 1150);
+    setTimeout(() => { if (el.classList.contains("is-hidden")) el.hidden = true; }, 950);
   }
 
   function showOverlay(el) {
     if (!el) return;
     el.hidden = false;
     requestAnimationFrame(() => el.classList.remove("is-hidden"));
+  }
+
+  function startMusic() {
+    if (!bgMusic) return;
+    bgMusic.muted = false;
+    bgMusic.volume = 1;
+    try {
+      bgMusic.pause();
+      if (bgMusic.readyState < 2) bgMusic.load();
+      bgMusic.currentTime = 0;
+    } catch {}
+    const attemptPlay = () => {
+      if (!showRunning) return;
+      const p = bgMusic.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          bgMusic.addEventListener("canplay", () => {
+            if (showRunning) bgMusic.play().catch(() => {});
+          }, { once: true });
+        });
+      }
+    };
+    attemptPlay();
   }
 
   function startExperience() {
@@ -901,15 +943,10 @@
 
     if (snowCanvas) {
       snowCanvas.classList.add("is-hidden");
-      setTimeout(() => { if (showRunning) snowActive = false; }, 1150);
+      setTimeout(() => { if (showRunning) snowActive = false; }, 950);
     }
 
-    if (bgMusic) {
-      bgMusic.currentTime = 0;
-      bgMusic.muted = false;
-      bgMusic.volume = 1;
-      bgMusic.play().catch(() => {});
-    }
+    startMusic();
 
     if (audioToggle) {
       audioToggle.hidden = false;
@@ -924,6 +961,12 @@
     showRunning = false;
     clearTimeout(slideTimer);
     cells = [];
+    if (bgMusic) {
+      try {
+        bgMusic.pause();
+        bgMusic.currentTime = 0;
+      } catch {}
+    }
     if (audioToggle) {
       audioToggle.classList.add("is-hidden");
       audioToggle.hidden = true;
@@ -1015,6 +1058,6 @@
   window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(build, 150); });
 
   build();
-  preloadAll();
+  preloadPriority();
   requestAnimationFrame(frame);
 })();
