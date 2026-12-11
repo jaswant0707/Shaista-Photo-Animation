@@ -469,14 +469,14 @@
     for (const cell of cells) {
       const { lum, R, G, B } = cell;
       const n = clamp(((theme === "dark" ? lum : 1 - lum) - 0.04) / 0.92, 0, 1);
-      const ink = (0.2 + 0.8 * Math.pow(n, 0.85)) * (0.45 + 0.55 * cell.fade);
+      const ink = (0.28 + 0.72 * Math.pow(n, 0.78)) * (0.55 + 0.45 * cell.fade);
       cell.ink = ink;
       cell.ch = cell.wisp || RAMP[clamp(Math.round(ink * (RAMP.length - 1)), 0, RAMP.length - 1)];
 
       const grey = (R + G + B) / 3, sat = 1.35;
       let r = grey + (R - grey) * sat, g = grey + (G - grey) * sat, b = grey + (B - grey) * sat;
       const m = Math.max(r, g, b, 1);
-      const value = theme === "dark" ? 135 + ink * 120 : 110 - ink * 100;
+      const value = theme === "dark" ? 160 + ink * 95 : 110 - ink * 100;
       r = clamp((r / m) * value, 0, 255) | 0; g = clamp((g / m) * value, 0, 255) | 0; b = clamp((b / m) * value, 0, 255) | 0;
       cell.color = `rgb(${r},${g},${b})`;
     }
@@ -802,7 +802,7 @@
     bctx.drawImage(canvas, 0, 0, bloom.width, bloom.height);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.28;
+    ctx.globalAlpha = 0.34;
     ctx.filter = "blur(4px)";
     ctx.drawImage(bloom, 0, 0, W, H);
     ctx.restore();
@@ -936,7 +936,18 @@
     attemptPlay();
   }
 
+  function enterFullscreen() {
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+    if (!req) return;
+    try {
+      const res = req.call(el);
+      if (res && typeof res.catch === "function") res.catch(() => {});
+    } catch {}
+  }
+
   function startExperience() {
+    enterFullscreen();
     showRunning = true;
     hideOverlay(startScreen);
     hideOverlay(endScreen);
