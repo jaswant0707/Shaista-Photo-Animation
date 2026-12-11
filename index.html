@@ -2,27 +2,60 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Animated ASCII Portrait</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>This Is Special For You</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- ASCII Portrait Canvas -->
   <canvas id="portrait" aria-label="An animated portrait drawn with ASCII characters"></canvas>
 
-  <!-- Shown only when no photo is embedded yet -->
-  <div id="welcome" hidden>
-    <h1>Animated ASCII Portrait</h1>
-    <p>Turn any photo into a living, breathing portrait made of characters.<br />
-       Your photo stays on your computer: nothing is uploaded.</p>
-    <label class="button">Choose a photo<input id="picker" type="file" accept="image/*" hidden /></label>
-    <p class="small">or drop one anywhere on this page</p>
-  </div>
+  <!-- Soothing Snowy Backdrop Canvas (for Start & End screens) -->
+  <canvas id="snow-canvas" aria-hidden="true"></canvas>
+
+  <!-- Starting Screen: Snowy Classy Theme -->
+  <section id="start-screen" class="snow-overlay" aria-label="Welcome">
+    <div class="snow-card">
+      <p class="eyebrow">&#10022; A Little Surprise &#10022;</p>
+      <h1>This Is Special For You</h1>
+      <p class="subtitle">
+        A quiet moment woven from living characters, gentle motion, and a melody — made just for you.
+      </p>
+      <button id="start-btn" class="snow-btn" type="button">
+        <span>Click Here</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Ending Screen: Snowy Classy Theme (shown when music ends) -->
+  <section id="end-screen" class="snow-overlay is-hidden" aria-label="Thank you" hidden>
+    <div class="snow-card">
+      <p class="eyebrow">&#10022; From My Heart &#10022;</p>
+      <h1>Thank You for Visiting</h1>
+      <p class="subtitle">
+        This is for you, from my heart. Every frame, every character, and every note was crafted to bring a gentle smile to your face. Wishing you endless warmth, peace, and quiet magic always.
+      </p>
+      <button id="replay-btn" class="snow-btn snow-btn--ghost" type="button">
+        <span>Watch Again</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Subtle corner audio control during playback (responsive for phone & PC) -->
+  <button id="audio-toggle" class="audio-pill is-hidden" type="button" aria-label="Toggle sound" hidden>
+    <span class="audio-dot" aria-hidden="true"></span>
+    <span id="audio-label">Playing</span>
+  </button>
 
   <div id="toast" hidden></div>
 
+  <!-- Background Music (plays unmuted on user click, stops show when ended) -->
+  <audio id="bg-music" src="music.wav" preload="auto"></audio>
+
   <script src="portrait.js"></script>
-  <!-- Your own photo + settings (created by tools/embed-photo.js, never committed) -->
-  <script src="my-portrait.js" onerror="this.remove()"></script>
   <script src="animated-ascii.js"></script>
 </body>
 </html>
